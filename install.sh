@@ -26,9 +26,36 @@ link() {
   echo "linked: $dst -> $src"
 }
 
-link skills
-link commands
-link plugins
+# When the target dir already exists as a real dir (common for skills/, which
+# several agents share), link each child individually instead of skipping the
+# whole thing. Never clobbers an existing child.
+link_contents() {
+  local name="$1"
+  local src="$REPO_DIR/$name"
+  local dst="$TARGET_DIR/$name"
+  [ -d "$src" ] || return 0
+  mkdir -p "$dst"
+  local child cdst
+  for child in "$src"/*/; do
+    [ -e "$child" ] || continue
+    cdst="$dst/$(basename "$child")"
+    if [ -L "$cdst" ]; then echo "already linked: $cdst"
+    elif [ -e "$cdst" ]; then echo "SKIP: $cdst exists (not a symlink) — merge by hand."
+    else ln -s "${child%/}" "$cdst"; echo "linked: $cdst -> ${child%/}"; fi
+  done
+}
+
+# Link whole dir when absent; fall back to per-child linking when the target
+# already exists as a real directory.
+link_or_fill() {
+  local name="$1"
+  local dst="$TARGET_DIR/$name"
+  if [ -d "$dst" ] && [ ! -L "$dst" ]; then link_contents "$name"; else link "$name"; fi
+}
+
+link_or_fill skills
+link_or_fill commands
+link_or_fill plugins
 link scripts
 
 # --- Codex CLI: link prompt wrappers into ~/.codex/prompts -------------------
