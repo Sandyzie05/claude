@@ -12,15 +12,25 @@ any credentials. This repo is public — keep it that way when adding to it.
 
 ```
 opencode/
-  skills/      52 general-purpose skills (SKILL.md folders) — code review, refactor, tdd,
-               test-gen, sql, db-schema, docs, commit, diagnose, security-review, etc.
+  skills/      general-purpose skills (SKILL.md folders) — code review, refactor, tdd,
+               test-gen, sql, db-schema, docs, commit, diagnose, security-review, ponytail,
+               ui-ux-pro-max (reference), etc.
   commands/    Custom slash commands (explore, plan-then-go, remember, branch-context)
   plugins/     opencode plugin shims that call into scripts/ on tool-execute / session events
   scripts/     The actual bash logic (destructive-command guard, format/lint-on-save,
                session summary, stop-time TODO/stub audit) — same logic as my Claude Code
                hooks, minus anything work-specific
   opencode.json  Minimal starter config (permission block)
-install.sh   Symlinks opencode/{skills,commands,plugins,scripts} into ~/.config/opencode/
+codex/
+  prompts/     Codex custom prompts (/plan-then-go, /explore, /commit, /review, /remember) —
+               Codex doesn't auto-discover SKILL.md, so the core plan/execute loop is exposed
+               as prompts instead.
+memory/        Harness-agnostic memory: one canonical file per project (AGENTS.md), symlinked
+               to each harness's expected filename. README.md + AGENTS.template.md.
+bin/
+  memory-sync.sh  Sets up the memory symlinks (project or --global). Never clobbers a real file.
+install.sh   Symlinks opencode/{skills,commands,plugins,scripts} into ~/.config/opencode/ and
+             codex/prompts/* into ~/.codex/prompts/.
 ```
 
 ## Setup on a new machine (opencode only, no Claude Code)
@@ -38,6 +48,29 @@ clobbering it.
 Then open opencode in any project and confirm skills show up (e.g. ask it to use `commit` or
 `refactor`).
 
+## Harness-agnostic memory (Claude Code + Codex + opencode)
+
+Write your project/agent instructions once and have every harness read them.
+Each tool looks for a different filename; the fix is one canonical file plus
+symlinks:
+
+| Scope   | Claude Code           | Codex CLI            | opencode                          |
+|---------|-----------------------|----------------------|-----------------------------------|
+| Project | `CLAUDE.md`           | `AGENTS.md`          | `AGENTS.md` (falls back to CLAUDE.md) |
+| Global  | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | `~/.config/opencode/AGENTS.md`    |
+
+Canonical files: **`AGENTS.md`** per project, **`~/.claude/CLAUDE.md`** global.
+
+```bash
+bin/memory-sync.sh            # in a repo: link CLAUDE.md -> AGENTS.md (creates AGENTS.md if missing)
+bin/memory-sync.sh --all      # also link GEMINI.md + .github/copilot-instructions.md
+bin/memory-sync.sh --global   # link ~/.codex + ~/.config/opencode global memory -> ~/.claude/CLAUDE.md
+```
+
+Project symlinks are relative and safe to commit. The script never overwrites a
+real file (it warns and skips), and if a repo only has `CLAUDE.md` it promotes
+that to `AGENTS.md` without losing content. See `memory/README.md`.
+
 ## Why this needed real porting work, not just a copy-paste
 
 opencode and Claude Code share more than expected, but not everything:
@@ -45,7 +78,9 @@ opencode and Claude Code share more than expected, but not everything:
 | Feature | Status | Notes |
 |---|---|---|
 | Skills (`SKILL.md`) | **Free** | opencode natively reads `.claude/skills` too, but this repo ports them into opencode's own `skills/` dir so it works with zero Claude Code compatibility shims present. |
-| `CLAUDE.md` / global instructions | **Free** | opencode falls back to `~/.claude/CLAUDE.md` / project `CLAUDE.md` if no `AGENTS.md` exists. Not included here — write a fresh `AGENTS.md` on the new machine if you want repo-level instructions. |
+| `CLAUDE.md` / global instructions | **Ported** | Handled by `bin/memory-sync.sh`: one canonical `AGENTS.md` per project (read by Codex + opencode), with `CLAUDE.md` symlinked at it for Claude Code. See the memory section above. |
+| Codex CLI skills (`SKILL.md`) | **Partial** | Codex does not auto-discover `SKILL.md`. The core plan/execute loop is exposed as Codex prompts under `codex/prompts/` (`/plan-then-go`, `/explore`, `/commit`, `/review`, `/remember`); full skill parity isn't available on Codex. |
+| Codex custom prompts | **Ported** | `install.sh` links `codex/prompts/*.md` into `~/.codex/prompts/`. Verify `$ARGUMENTS` substitution + frontmatter against your Codex version. |
 | MCP servers | **Not included** | All the MCP servers in my Claude config are work-internal (k8s, GitLab, Confluence/Jira, Workfront hub) or point to work-only paths. Add your own personal MCP servers under `mcp` in `opencode.json` on each machine. |
 | Slash commands | **Ported** | Only the generic ones (`explore`, `plan-then-go`, `remember`, `branch-context`). Rewrote `$1` → `$ARGUMENTS` and dropped Claude-only `allowed-tools` frontmatter (opencode scopes tool access per-agent, not per-command). |
 | Hooks | **Ported as plugin shims, partially unverified** | Claude Code hooks are declarative shell commands in `settings.json`. opencode only exposes hooks through JS/TS plugins with a different event set. See caveats below — some of this needs to be verified against a real opencode install; I wrote it from documentation, not from a working test. |

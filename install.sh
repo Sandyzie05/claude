@@ -31,6 +31,23 @@ link commands
 link plugins
 link scripts
 
+# --- Codex CLI: link prompt wrappers into ~/.codex/prompts -------------------
+# Codex doesn't auto-discover SKILL.md skills; it reads AGENTS.md + custom
+# prompts (~/.codex/prompts/*.md, invoked as /name). Link the core
+# plan/execute loop there. Same never-clobber rule as above.
+CODEX_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/codex"
+CODEX_TARGET="${CODEX_HOME:-$HOME/.codex}/prompts"
+if [ -d "$CODEX_SRC/prompts" ]; then
+  mkdir -p "$CODEX_TARGET"
+  for f in "$CODEX_SRC"/prompts/*.md; do
+    [ -e "$f" ] || continue
+    dst="$CODEX_TARGET/$(basename "$f")"
+    if [ -L "$dst" ]; then echo "already linked: $dst"
+    elif [ -e "$dst" ]; then echo "SKIP: $dst exists (not a symlink) — merge by hand."
+    else ln -s "$f" "$dst"; echo "linked: $dst -> $f"; fi
+  done
+fi
+
 if [ -e "$TARGET_DIR/opencode.json" ] || [ -e "$TARGET_DIR/opencode.jsonc" ]; then
   echo "SKIP: $TARGET_DIR/opencode.json(c) already exists — manually merge the"
   echo "      'permission' block from $REPO_DIR/opencode.json if you want it."
@@ -49,5 +66,11 @@ Done. Next steps:
      match what your installed version expects.
   2. Run opencode in any git repo and confirm the skill catalog includes
      things like `commit`, `refactor`, `tdd`, etc.
-  3. Read README.md for what was intentionally left out and why.
+  3. Codex: confirm `/plan-then-go`, `/explore`, `/commit`, `/review`,
+     `/remember` show up (Codex reads ~/.codex/prompts). Verify the prompt
+     frontmatter/`$ARGUMENTS` substitution against your Codex version.
+  4. Harness-agnostic memory: run `bin/memory-sync.sh` in a repo to link
+     CLAUDE.md -> AGENTS.md, or `bin/memory-sync.sh --global` for global
+     memory. See memory/README.md.
+  5. Read README.md for what was intentionally left out and why.
 EOF
