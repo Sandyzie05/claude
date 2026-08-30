@@ -27,10 +27,17 @@ codex/
                as prompts instead.
 memory/        Harness-agnostic memory: one canonical file per project (AGENTS.md), symlinked
                to each harness's expected filename. README.md + AGENTS.template.md.
+docs/
+  cost-and-token-standards.md  Harness-agnostic checklist for keeping sessions cheap
+                                (caching, model choice, MCP overhead, skills over prose, etc.)
+  mcp-troubleshooting.md       Runbook for the two most common ways a local MCP server
+                                silently breaks (missing daemon dependency, unresolved env var).
 bin/
   memory-sync.sh  Sets up the memory symlinks (project or --global). Never clobbers a real file.
+  doctor.sh       Read-only health check for the failures docs/mcp-troubleshooting.md covers.
 install.sh   Symlinks opencode/{skills,commands,plugins,scripts} into ~/.config/opencode/ and
              codex/prompts/* into ~/.codex/prompts/.
+Makefile     `make help` for the short names of everything above.
 ```
 
 ## Setup on a new machine (opencode only, no Claude Code)
@@ -38,15 +45,18 @@ install.sh   Symlinks opencode/{skills,commands,plugins,scripts} into ~/.config/
 ```bash
 git clone https://github.com/Sandyzie05/claude.git ~/claude-portable
 cd ~/claude-portable
-./install.sh
+make install      # same as ./install.sh
 ```
 
-`install.sh` only ever creates **symlinks** and never overwrites a real file — if
-`~/.config/opencode/opencode.json` etc. already exists, it tells you to merge by hand instead of
-clobbering it.
+`install.sh` (and `make install`) only ever creates **symlinks** and never overwrites a real
+file — if `~/.config/opencode/opencode.json` etc. already exists, it tells you to merge by hand
+instead of clobbering it.
 
 Then open opencode in any project and confirm skills show up (e.g. ask it to use `commit` or
 `refactor`).
+
+Run `make help` any time for the full list of shortcuts (`install`, `memory-sync`,
+`memory-sync-global`, `doctor`, `scrub-check`) — see below for what each one does.
 
 ## Harness-agnostic memory (Claude Code + Codex + opencode)
 
@@ -62,14 +72,35 @@ symlinks:
 Canonical files: **`AGENTS.md`** per project, **`~/.claude/CLAUDE.md`** global.
 
 ```bash
-bin/memory-sync.sh            # in a repo: link CLAUDE.md -> AGENTS.md (creates AGENTS.md if missing)
-bin/memory-sync.sh --all      # also link GEMINI.md + .github/copilot-instructions.md
-bin/memory-sync.sh --global   # link ~/.codex + ~/.config/opencode global memory -> ~/.claude/CLAUDE.md
+make memory-sync          # in a repo: link CLAUDE.md -> AGENTS.md (creates AGENTS.md if missing)
+make memory-sync-all      # also link GEMINI.md + .github/copilot-instructions.md
+make memory-sync-global   # link ~/.codex + ~/.config/opencode global memory -> ~/.claude/CLAUDE.md
 ```
+
+(equivalently: `bin/memory-sync.sh`, `bin/memory-sync.sh --all`, `bin/memory-sync.sh --global`)
 
 Project symlinks are relative and safe to commit. The script never overwrites a
 real file (it warns and skips), and if a repo only has `CLAUDE.md` it promotes
 that to `AGENTS.md` without losing content. See `memory/README.md`.
+
+## Cost & token-usage standards
+
+`docs/cost-and-token-standards.md` is a harness-agnostic checklist (prompt caching, model
+choice, MCP overhead, skinny memory files, when to compact vs. start fresh, and the
+`caveman`/`ponytail` skills already in this repo) for keeping sessions cheap — distilled
+from real usage, nothing employer-specific.
+
+If something's actually broken rather than just expensive — an MCP server won't connect,
+or connects but every call 400s — check `docs/mcp-troubleshooting.md` first. Both common
+failure modes it covers (a server that shells out to a daemon that isn't running; a header
+built from an env var that was never actually set in the harness's environment) are things
+`make doctor` checks automatically:
+
+```bash
+make doctor
+```
+
+It's read-only — it only reports, never changes anything.
 
 ## Why this needed real porting work, not just a copy-paste
 
@@ -134,7 +165,7 @@ config docs — if auto-discovery doesn't pick them up on your installed version
 ## Updating this repo later
 
 This is a one-way personal sync, not a two-way tool. When you improve a skill/command/hook on
-the work laptop and want it here too: re-copy the specific file, re-run the scrub above (check
-for `grep -rliE 'adobe|workfront|secret|token|password'`), then commit and push. Pull on the
-personal laptop and re-run `install.sh` (symlinks mean you usually don't even need to re-run it
-unless a new top-level file was added).
+the work laptop and want it here too: re-copy the specific file, run `make scrub-check` (adjust
+the pattern in the `Makefile` for your own employer's specific terms/repo names first), then
+commit and push. Pull on the personal laptop and re-run `make install` (symlinks mean you
+usually don't even need to re-run it unless a new top-level file was added).
