@@ -32,6 +32,9 @@ docs/
                                 (caching, model choice, MCP overhead, skills over prose, etc.)
   mcp-troubleshooting.md       Runbook for the two most common ways a local MCP server
                                 silently breaks (missing daemon dependency, unresolved env var).
+  local-ai-observability.md    Runbook for adding LiteLLM + Jaeger + Prometheus + Grafana in
+                                front of a native Ollama/opencode setup (architecture, design
+                                trade-offs, setup steps, gotchas, open gaps).
 bin/
   memory-sync.sh  Sets up the memory symlinks (project or --global). Never clobbers a real file.
   doctor.sh       Read-only health check for the failures docs/mcp-troubleshooting.md covers.
